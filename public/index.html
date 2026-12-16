@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<body style="margin:0;overflow:hidden">
+<canvas id="game"></canvas>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io(), c = document.getElementById('game'), g = c.getContext('2d');
+let islands = [], keys = {};
+socket.on('map', m => islands = m);
+
+onkeydown = e => {
+  keys[e.key.toLowerCase()] = true;
+  socket.emit('keys', keys);
+  if (e.key === ' ') socket.emit('attack');
+};
+onkeyup = e => { keys[e.key.toLowerCase()] = false; socket.emit('keys', keys); };
+
+function circle(x, y, r, color) {
+  g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+
+socket.on('state', ({players, fruits}) => {
+  const me = players[socket.id];
+  if (!me) return;
+  c.width = innerWidth; c.height = innerHeight;
+  g.fillStyle = '#2a7fba'; g.fillRect(0, 0, c.width, c.height);   // sea
+  g.save();
+  g.translate(c.width/2 - me.x, c.height/2 - me.y);               // camera
+  islands.forEach(i => circle(i.x, i.y, i.r, '#e5cf8a'));
+  fruits.forEach(f => { if (!f.taken) circle(f.x, f.y, 12, 'purple'); });
+  for (const [id, p] of Object.entries(players)) {
+    const onLand = islands.some(i => Math.hypot(i.x - p.x, i.y - p.y) < i.r);
+    if (!onLand) { g.fillStyle = '#6b3e1f'; g.fillRect(p.x-30, p.y, 60, 25); }  // boat
+    circle(p.x, p.y, 18, id === socket.id ? 'red' : 'black');
+    g.fillStyle = 'white';
+    g.fillText(`HP ${p.hp}  KOs ${p.kills}  ${p.fruit || ''}`, p.x-30, p.y-28);
+  }
+  g.restore();
+});
+</script>
+</body>
